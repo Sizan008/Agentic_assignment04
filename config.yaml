@@ -1,0 +1,21 @@
+# Retrieval configuration. Every key maps to a decision in ASSIGNMENT.md.
+# Change one thing at a time and run: python -m retrieval.report
+
+tokenizer: split        # D1  split | words | stem | ngrams
+chunker: whole          # D2  whole | heading | fixed
+chunk_size: 80          # D2  words per chunk, used by fixed only
+add_title: false        # D2  prepend notice title and date to every chunk
+
+retriever: bm25         # D3  bm25 | dense | hybrid
+bm25:
+  k1: 1.5
+  b: 0.75
+dense_model: intfloat/multilingual-e5-small
+hybrid:
+  rrf_k: 60
+  weight_bm25: 1.0
+  weight_dense: 1.0
+
+drop_superseded: false  # D4  hide notices that a newer notice replaces
+min_score: 0            # D5  return nothing when the best score is below this (0 = always answer)
+k: 10
