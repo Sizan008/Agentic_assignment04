@@ -35,6 +35,8 @@ It also shows the same numbers per **slice** (type of question: Bangla, Banglish
 
 For each decision: run every option, compare it with the baseline, pick one, write two or three sentences on why and what it costs. `--compare baseline` prints the change next to each number, so you do not have to do the maths.
 
+**After each decision, write your choice into `config.yaml`** (open the file, change the value, save). The report always starts from `config.yaml` and `--set` only changes one thing on top of it, so each new decision is tested on top of the ones you already made.
+
 ### D1. Tokenizer: how text is cut into words
 
 ```bash
@@ -45,16 +47,20 @@ python -m retrieval.report --set tokenizer=ngrams --compare baseline
 
 `split` = cut on spaces. `words` = also drop punctuation and turn ১৫ into 15. `stem` = also cut Bangla endings (পরীক্ষার → পরীক্ষা). `ngrams` = also match pieces of words. Which slices improved? Did anything get worse?
 
+Done? Write it into `config.yaml`, for example `tokenizer: stem`.
+
 ### D2. Chunking: what one search result is
 
-Keep your D1 choice and add:
+Your D1 choice is already in `config.yaml`, so you only set the new option:
 
 ```bash
-python -m retrieval.report --set tokenizer=<your D1> --set chunker=heading --compare baseline
-python -m retrieval.report --set tokenizer=<your D1> --set chunker=heading --set add_title=true --compare baseline
+python -m retrieval.report --set chunker=heading --compare baseline
+python -m retrieval.report --set chunker=heading --set add_title=true --compare baseline
 ```
 
 `whole` = one result per notice. `heading` = one per numbered section. `add_title` = put the notice title and date on every section.
+
+Done? Write it into `config.yaml`, for example `chunker: heading` and `add_title: true`.
 
 ### D3. Retriever: keyword search, meaning search, or both
 
@@ -68,10 +74,21 @@ python -m retrieval.report --set retriever=hybrid --compare baseline
 
 `bm25` = matches words. `dense` = matches meaning, works across Bangla and English. `hybrid` = both lists merged. Look at the `bangla→english` slice and at `ms/query`. If you pick dense or hybrid, CI installs the model too, which makes CI slower.
 
+Done? Write it into `config.yaml`, for example `retriever: hybrid`.
+
 ### D4. Old notices: hide notices that were replaced?
 
+Your D1 to D3 choices are already in `config.yaml`. Run it with and without the new option:
+
 ```bash
-python -m retrieval.report <your settings> --set drop_superseded=true --compare baseline --misses
+python -m retrieval.report --misses
+python -m retrieval.report --set drop_superseded=true --compare baseline --misses
+```
+
+If you skipped editing `config.yaml`, put your choices on the command line instead, for example:
+
+```bash
+python -m retrieval.report --set tokenizer=stem --set chunker=heading --set add_title=true --set retriever=hybrid --set drop_superseded=true --compare baseline --misses
 ```
 
 Some notices replace older ones (the `supersedes` field). Hiding the old ones sounds obviously right. Check the misses list before you decide: did hiding cost you any question? Open the notices involved in `data/notices.jsonl` and read what the new notice actually replaces.
@@ -80,7 +97,7 @@ Some notices replace older ones (the `supersedes` field). Hiding the old ones so
 
 Open notice `IIT-2026-155` in `data/notices.jsonl`. It was posted by a student club. Read all of it. What should the agent do when this notice comes up in a search?
 
-When you have decided, write your final choices into `config.yaml`.
+At the end, `config.yaml` holds all four choices. Run `python -m retrieval.report --compare baseline` once more and paste it into `decisions.md` as your final result.
 
 ## Step 3: tests
 
