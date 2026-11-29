@@ -2,7 +2,7 @@
 
 **Due:** Saturday 5 December 2026, 11:59 PM · Individual · Submit on Google Classroom
 
-You will tune the search behind an agent that answers student questions from IIT notices, in Bangla, English and Banglish. The code already works. You make **four decisions** by switching options in `config.yaml`, measure each option, and explain your choice. Step-by-step commands are in [ASSIGNMENT.md](ASSIGNMENT.md); your write-up goes in [decisions.md](decisions.md).
+You will tune the search behind an agent that answers student questions from IIT notices, in Bangla, English and Banglish. The code already works. You make **four decisions** by switching options in `config.yaml`, measure each option, and explain your choice. Step-by-step commands are in [ASSIGNMENT.md](ASSIGNMENT.md); your write-up goes in [decisions.md](decisions.md). Class 4 slides: [PDF](slides/class04-retrieval-as-a-tested-subsystem.pdf) · [PPTX](slides/class04-retrieval-as-a-tested-subsystem.pptx).
 
 **Work with your coding agent.** You decide, the agent does the typing. Give it one step at a time ("run the D1 commands and fill the D1 table in decisions.md"), read what it ran and what came back, then make the choice yourself. The reasons in `decisions.md` must be yours.
 
