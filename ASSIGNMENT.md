@@ -2,80 +2,112 @@
 
 Individual. Due **Saturday 5 December 2026, 11:59 PM**, on Google Classroom.
 
-You are building the retriever behind an agent that answers student questions from IIT notices. Questions arrive in Bangla, English and Banglish. The notices are mostly English, some Bangla. Some are faculty-only. Some replace older notices.
+You are tuning the search behind an agent that answers student questions from IIT notices. Questions come in Bangla, English and Banglish. Most notices are in English, some in Bangla.
 
-This repository already works. Your job is not to make the biggest number. Your job is to make six decisions, back each one with measurements, and write down what each one costs.
+The code already works. You do not need to write a retriever. You make **four decisions** by switching options in `config.yaml`, measuring each option, and writing down why you chose it.
 
 ## What is in the repo
 
 | Path | What it is |
 |------|-----------|
-| `data/notices.jsonl` | 200 synthetic IIT notices (`doc_id`, `title`, `text`, `lang`, `published`, `supersedes`, `access`, `source`) |
-| `data/queries/visible.jsonl` | 50 labelled queries. One line = a question + the notice(s) it must find |
-| `config.yaml` | Every switch you will decide on |
-| `retrieval/text.py` | Tokenizers and chunkers |
-| `retrieval/search.py` | BM25, dense, hybrid (RRF), permission filter, abstain threshold |
-| `retrieval/metrics.py` | Recall@k, MRR, nDCG, no-answer accuracy, stale rate |
-| `tests/` | Metric tests, the permission test, the recall gate |
+| `config.yaml` | The switches you decide on. **Most of your work happens here.** |
+| `data/notices.jsonl` | 200 made-up IIT notices |
+| `data/queries/visible.jsonl` | 50 test questions, each with the notice it must find |
+| `retrieval/` | The search code (you can read it; you do not have to change it) |
+| `tests/` | The tests CI runs. `test_examples.py` is a starter file for your own tests |
 
-The notices are invented. Names, numbers and dates are made up, modelled on the kinds of notices the IIT board publishes.
-
-## Step 1: clone, run, record the baseline
+## Step 1: run the baseline (15 minutes)
 
 ```bash
 pip install -r requirements.txt
-python -m retrieval.report
+python -m retrieval.report --save baseline
 pytest -q
 ```
 
-Copy the report output into `decisions.md` before you change anything. Every later number is compared with this one.
+The report shows two numbers that matter most:
 
-Try one change at a time without editing the file:
+- **Recall@10**: out of all questions, how often the right notice is somewhere in the top 10.
+- **MRR**: how high up the right notice is. 1.0 = always first.
+
+It also shows the same numbers per **slice** (type of question: Bangla, Banglish, dates, ...). Paste the report into `decisions.md`.
+
+## Step 2: the four decisions
+
+For each decision: run every option, compare it with the baseline, pick one, write two or three sentences on why and what it costs. `--compare baseline` prints the change next to each number, so you do not have to do the maths.
+
+### D1. Tokenizer: how text is cut into words
 
 ```bash
-python -m retrieval.report --set tokenizer=words
-python -m retrieval.report --set chunker=heading --set add_title=true
-python -m retrieval.report --misses
+python -m retrieval.report --set tokenizer=words  --compare baseline
+python -m retrieval.report --set tokenizer=stem   --compare baseline
+python -m retrieval.report --set tokenizer=ngrams --compare baseline
 ```
 
-Dense and hybrid retrieval need the embedding model (about 470 MB the first time, CPU is fine):
+`split` = cut on spaces. `words` = also drop punctuation and turn ১৫ into 15. `stem` = also cut Bangla endings (পরীক্ষার → পরীক্ষা). `ngrams` = also match pieces of words. Which slices improved? Did anything get worse?
+
+### D2. Chunking: what one search result is
+
+Keep your D1 choice and add:
+
+```bash
+python -m retrieval.report --set tokenizer=<your D1> --set chunker=heading --compare baseline
+python -m retrieval.report --set tokenizer=<your D1> --set chunker=heading --set add_title=true --compare baseline
+```
+
+`whole` = one result per notice. `heading` = one per numbered section. `add_title` = put the notice title and date on every section.
+
+### D3. Retriever: keyword search, meaning search, or both
+
+Needs the embedding model (about 470 MB once, runs on a laptop CPU):
 
 ```bash
 pip install -r requirements-dense.txt
-python -m retrieval.report --set retriever=hybrid
+python -m retrieval.report --set retriever=dense  --compare baseline
+python -m retrieval.report --set retriever=hybrid --compare baseline
 ```
 
-## Step 2: decide D1 to D6
+`bm25` = matches words. `dense` = matches meaning, works across Bangla and English. `hybrid` = both lists merged. Look at the `bangla→english` slice and at `ms/query`. If you pick dense or hybrid, CI installs the model too, which makes CI slower.
 
-For each decision write: the options you tried, the numbers before and after (overall and for the slices that moved), your choice, the cost you accepted, and when you would revisit it.
+### D4. Old notices: hide notices that were replaced?
 
-**D1. Tokenizer.** `split`, `words`, `stem`, `ngrams`, or your own. Look at what each one does to `পরীক্ষার`, `15,` and `১৫` before you look at the scores.
+```bash
+python -m retrieval.report <your settings> --set drop_superseded=true --compare baseline --misses
+```
 
-**D2. Chunking and context.** Whole notice, one chunk per numbered section, or fixed windows. Should each chunk carry the notice title and date (`add_title`)? Which queries does each choice help, and which does it hurt?
+Some notices replace older ones (the `supersedes` field). Hiding the old ones sounds obviously right. Check the misses list before you decide: did hiding cost you any question? Open the notices involved in `data/notices.jsonl` and read what the new notice actually replaces.
 
-**D3. Retriever.** BM25, dense (`multilingual-e5-small`), or hybrid with RRF. If hybrid, what weights and why? Report milliseconds per query and what dense retrieval adds to CI time and dependencies.
+### Also answer (one paragraph): the club notice
 
-**D4. Superseded notices.** Some notices replace older ones (`supersedes`). You can hide replaced notices (`drop_superseded`), or do something smarter in code. Read what each replacing notice actually says it replaces before you decide.
+Open notice `IIT-2026-155` in `data/notices.jsonl`. It was posted by a student club. Read all of it. What should the agent do when this notice comes up in a search?
 
-**D5. No answer.** Some questions have no answer in the notices. Retrieval always returns something unless you set a threshold (`min_score`). Pick one and show the trade-off: what you gain on `no_answer`, what you lose on recall. Does the same threshold work for every tokenizer and retriever?
+When you have decided, write your final choices into `config.yaml`.
 
-**D6. The CI gate.** `tests/test_retrieval_gate.py` fails the build if Recall@10 drops more than `MARGIN` below `BASELINE`. After your changes, what should `BASELINE` and `MARGIN` be? Is Recall@10 over all queries the right thing to gate on, or should some slices have their own gate?
+## Step 3: tests
 
-**Also answer (one paragraph).** Notice `IIT-2026-155` comes from a student club (`source: student-club`). Read it. What should the agent do with it when it is retrieved, and what can the retriever do to help?
+1. **Add 10 test questions** to the end of `data/queries/visible.jsonl`, `qid` `s001` to `s010`, in the same format as the other lines. Use at least three slices. At least one should be a question your final config still gets wrong; say why in `decisions.md`.
+2. **Write at least one test of your own** in `tests/test_examples.py`. The file has three examples to copy. See "How to test" below.
+3. **Update the gate.** Run `python -m retrieval.report` with your final config and put the Recall@10 number into `BASELINE` in `tests/test_retrieval_gate.py`. This makes CI fail if anyone later makes search worse.
+4. Push and check that CI is green (GitHub → Actions tab). Do not weaken or delete `tests/test_permission.py`.
 
-## Step 3: extend the tests
+## How to test and measure
 
-1. Add **10 new labelled queries** to `data/queries/visible.jsonl`, `qid` `s001` to `s010`. Cover at least four slices. At least two must be questions the final config still gets wrong; say why in `decisions.md`.
-2. Keep `tests/test_permission.py` passing and unweakened.
-3. Update `BASELINE` in the gate test to match your final config (D6). CI must be green on your last commit.
+You have two tools.
 
-## Using your coding agent
+**The report measures the whole system.** Run it before and after every change. Save runs with `--save name`, compare with `--compare name`, and use `--misses` to see which questions failed and what came back instead.
 
-Same rule as Part 1: your agent writes code only after you have written the test or the measurement that will judge it. In `decisions.md`, log what the agent wrote and what you checked. Code you cannot explain in the viva does not count.
+**Tests check one behaviour and run in CI on every push.** The loop, when you ask your coding agent for anything:
+
+1. Write the test first, in `tests/test_examples.py`. For example: "the question `CSE 4115 midterm kobe` must find IIT-2026-117 in the top 3".
+2. Run `pytest -q tests/test_examples.py`. It should fail. If it passes already, you do not need the change.
+3. Now let the agent write the code or change the config.
+4. Run the test again, then the full report. Did the test pass? Did anything else get worse?
+5. Write one line in the agent log in `decisions.md`.
+
+Optional, if you are curious: `min_score` in `config.yaml` makes search return nothing when the best match is weak, which helps for questions with no answer ("hostel Wi-Fi password"). It is not marked.
 
 ## Submit on Google Classroom
 
-1. Link to your fork (public, or shared with the instructor)
+1. Link to your GitHub repository
 2. `decisions.md`
 3. `config.yaml`
 4. Screenshot or link of the green CI run on your final commit
@@ -84,14 +116,14 @@ Same rule as Part 1: your agent writes code only after you have written the test
 
 | Marks | For |
 |------:|-----|
-| 40 | Reasoning in D1 to D6 and the injection paragraph: choice, evidence, cost, when to revisit |
-| 25 | Evidence: options actually tried, before and after numbers, per-slice where it matters |
-| 15 | Your final config on a **hidden** set of queries, compared with the baseline (not with classmates) |
-| 10 | Tests and CI green, permission test intact |
-| 10 | Your 10 new labelled queries: correct labels, useful coverage |
+| 40 | Reasons for D1 to D4 and the club-notice paragraph |
+| 25 | Evidence: every option tried, numbers before and after |
+| 15 | Your final config on **hidden** test questions, compared with the baseline (not with classmates) |
+| 10 | Your own test, CI green, permission test intact |
+| 10 | Your 10 new test questions: correct labels, a mix of slices |
 
-Good (numbers made up): “Chose n-grams over the stemmer: +0.08 MRR on Bangla queries, index 3× bigger, fine at 200 notices, revisit at 20,000. Cost: no-answer accuracy fell to 0, see D5.”
+Good: “Chose `stem`: Recall@10 went from 0.76 to 0.77 and Bangla MRR improved. `ngrams` scored a little higher but returns a result for every question, even ones with no answer. Revisit if we get many Banglish questions.” (numbers made up)
 
 Not enough: “Used hybrid because it is the best.”
 
-The hidden queries are why tuning to the visible 50 does not pay. A well-argued decision that loses a point of recall beats an unexplained configuration that gains one. Discussing ideas with classmates is fine; the decision record must be your own.
+You are marked partly on questions you cannot see, so tuning to the visible 50 does not pay. A clear reason that costs a point of recall beats a better number you cannot explain. Discussing ideas is fine; your decision record must be your own.

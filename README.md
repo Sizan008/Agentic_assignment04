@@ -5,7 +5,8 @@ The brief is in [ASSIGNMENT.md](ASSIGNMENT.md). Your write-up goes in [decisions
 
 ```bash
 pip install -r requirements.txt          # BM25 only, no model download
-python -m retrieval.report               # metrics for config.yaml
+python -m retrieval.report --save baseline   # metrics for config.yaml, saved
+python -m retrieval.report --set tokenizer=stem --compare baseline
 python -m retrieval.report --misses      # which queries failed
 pytest -q                                # metric tests, permission test, recall gate
 ```
